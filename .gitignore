@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+dist/
+.env*
+.shots/
+# downloaded again with blender/scripts/fetch_assets.py
+blender/assets/
+# large source renders; the site uses the compressed copies in web/public/media
+blender/renders/
+__pycache__/
+*.blend1
