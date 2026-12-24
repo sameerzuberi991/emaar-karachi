@@ -39,6 +39,13 @@ const T = {
       }
     }
   },
+  'the room stays in view on small screens': async (p) => {
+    await p.setViewportSize({ width: 390, height: 844 }); await pick(p); await btn(p, 'Step inside').click(); await p.waitForSelector('.residence', { timeout: 15000 }); await p.waitForTimeout(1500);
+    const clear = () => p.evaluate(() => document.querySelector('.room-panel').getBoundingClientRect().top / innerHeight);
+    for (const [width, height, least] of [[390, 844, 0.75], [320, 568, 0.65], [844, 390, 0.55]]) { await p.setViewportSize({ width, height }); await p.waitForTimeout(300); const k = await clear(); must(k > least, `${width}x${height}: only ${Math.round(k * 100)}% of the room is clear`); }
+    await p.setViewportSize({ width: 390, height: 844 }); await btn(p, 'Options').click(); must(await p.locator('.evening input').isVisible(), 'options did not open'); await p.locator('.evening input').fill('2');
+    await p.mouse.move(200, 250); await p.mouse.down(); await p.mouse.move(120, 250, { steps: 4 }); await p.mouse.up(); must(!(await p.locator('.evening input').isVisible()), 'options stayed open while looking around');
+  },
   'no sideways scroll on a phone': async (p) => { await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); const w = await p.evaluate(() => document.documentElement.scrollWidth); must(w <= 390, 'page is ' + w + 'px wide'); },
 };
 let bad = 0; await Promise.all(Object.entries(T).filter(([n]) => n.includes(process.argv[2] ?? '')).map(async ([n, f]) => { const c = await b.newContext({ viewport: { width: 1440, height: 810 }, acceptDownloads: true }), p = await c.newPage(), errs = []; p.setDefaultTimeout(12000); p.on('pageerror', (e) => errs.push(String(e))); p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));

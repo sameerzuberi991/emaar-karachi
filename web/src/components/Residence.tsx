@@ -11,6 +11,7 @@ const rooms: { id: RoomId; name: string; at: [number, number]; start: number; no
 export function Residence({ m }: { m: Manifest }) {
   const { floor, room, time, set } = useApp(); const ref = useRef<HTMLCanvasElement>(null), spots = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), tabs = useRef<HTMLElement>(null);
   useEffect(() => { tabs.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [room]);
+  const [open, setOpen] = useState(false);   // small screens only: the panel is a slim bar until asked for, so the room stays in view
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const live = useRef({ time, room }); live.current = { time, room };
   const look = useRef({ yaw: rooms.find((r) => r.id === room)!.start, pitch: -0.04, vy: 0, vp: 0, fov: 1.25, touched: false }); const info = rooms.find((r) => r.id === room)!;
 
@@ -23,7 +24,7 @@ export function Residence({ m }: { m: Manifest }) {
     near(cur).then(() => { if (dead) return; setState('ready'); [0, 1, 2, 3].forEach((t) => { void get(view(t)).catch(() => {}); void get(pano(cur, t)).catch(() => {}); }); }, () => !dead && setState('error'));
     // drag, wheel, keys
     let px = 0, py = 0, down = false;
-    const pd = (e: PointerEvent) => { down = true; px = e.clientX; py = e.clientY; c.setPointerCapture(e.pointerId); L.touched = true; };
+    const pd = (e: PointerEvent) => { down = true; px = e.clientX; py = e.clientY; c.setPointerCapture(e.pointerId); L.touched = true; setOpen(false); };
     const pm = (e: PointerEvent) => { if (!down) return; const k = L.fov / c.clientHeight; L.vy = -(e.clientX - px) * k; L.vp = (e.clientY - py) * k; L.yaw += L.vy; L.pitch += L.vp; px = e.clientX; py = e.clientY; }, pu = () => { down = false; };
     const wh = (e: WheelEvent) => { e.preventDefault(); L.fov = Math.max(0.7, Math.min(1.45, L.fov + e.deltaY * 0.0008)); };
     const kd = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,button')) return; const s = 0.05; if (e.key === 'ArrowLeft') L.vy = -s; else if (e.key === 'ArrowRight') L.vy = s; else if (e.key === 'ArrowUp') L.vp = s; else if (e.key === 'ArrowDown') L.vp = -s; else return; L.touched = true; e.preventDefault(); };
@@ -40,9 +41,9 @@ export function Residence({ m }: { m: Manifest }) {
       const t = Math.min(2, Math.floor(w.time)), pick = (r: string, i: number) => tex.get(pano(r, i)) ?? [0, 1, 2, 3].map((j) => tex.get(pano(r, j))).find(Boolean), vw = (i: number) => tex.get(view(i)) ?? [0, 1, 2, 3].map((j) => tex.get(view(j))).find(Boolean);
       const ia = pick(cur, t), ib = pick(cur, t + 1), va = vw(t), vb = vw(t + 1); if (!ia || !ib || !va || !vb) return; const { w: W, h: H } = fitCanvas(c), n = next && tr > 0 ? next : cur;
       const asp = W / H, fov = asp < 1 ? L.fov * 1.12 : L.fov, zoom = fov * (1 - 0.18 * Math.sin(tr * Math.PI)); g.draw({ mt: w.time - t, tr: next ? tr : 0, yaw: L.yaw, pitch: L.pitch, fov: zoom, asp }, { ia, ib, va, vb, ja: pick(n, t) ?? ia, jb: pick(n, t + 1) ?? ib });
-      const el = spots.current, side = panel.current, floorY = side && side.offsetWidth > c.clientWidth * 0.6 ? side.offsetTop - 24 : c.clientHeight * 0.9, from = rooms.find((r) => r.id === cur)!; if (el) for (const s of Array.from(el.children) as HTMLElement[]) {
+      const el = spots.current, side = panel.current, from = rooms.find((r) => r.id === cur)!; if (el) for (const s of Array.from(el.children) as HTMLElement[]) {
         const r = rooms.find((x) => x.id === s.dataset.room)!, dx = r.at[0] - from.at[0], dy = r.at[1] - from.at[1], a = Math.atan2(-dx, -dy) - L.yaw, dist = Math.hypot(dx, dy), py2 = -0.5 / Math.max(2, dist) - 0.06;
-        const f = 1 / Math.tan(fov / 2), z = Math.cos(a) * Math.cos(L.pitch) + Math.tan(py2) * Math.sin(L.pitch), X = Math.sin(a) / z, Y = (Math.tan(py2) * Math.cos(L.pitch) - Math.cos(a) * Math.sin(L.pitch)) / z, sx = 0.5 + (X * f) / asp / 2, sy = 0.5 - (Y * f) / 2, on = z > 0.1 && sx > 0.03 && sx < 0.97 && sy > 0.12 && sy * c.clientHeight < floorY && r.id !== cur && !next;
+        const f = 1 / Math.tan(fov / 2), z = Math.cos(a) * Math.cos(L.pitch) + Math.tan(py2) * Math.sin(L.pitch), X = Math.sin(a) / z, Y = (Math.tan(py2) * Math.cos(L.pitch) - Math.cos(a) * Math.sin(L.pitch)) / z, sx = 0.5 + (X * f) / asp / 2, sy = 0.5 - (Y * f) / 2, on = z > 0.1 && sx > 0.03 && sx < 0.97 && sy > 0.12 && sy < 0.9 && !(side && sy * c.clientHeight > side.offsetTop - 24 && sx * c.clientWidth - s.offsetWidth / 2 < side.offsetLeft + side.offsetWidth) && r.id !== cur && !next;
         s.style.visibility = on ? 'visible' : 'hidden'; const half = s.offsetWidth / 2 + 8, x = Math.max(half, Math.min(c.clientWidth - half, sx * c.clientWidth)); s.style.transform = `translate(${x}px,${sy * c.clientHeight}px) translate(-50%,-50%)`; }
     };
     id = requestAnimationFrame(tick);
@@ -56,8 +57,8 @@ export function Residence({ m }: { m: Manifest }) {
       <div ref={spots} className="spots">{rooms.map((r) => <button key={r.id} data-room={r.id} onClick={() => go(r.id)}><i />{r.name}</button>)}</div>
       {state === 'loading' && <p className="notice" role="status">Opening the door</p>}
       {state === 'error' && <div className="notice" role="alert"><p>The room view could not load. Check your connection, or look at the floor plan instead.</p><button className="btn" onClick={() => set({ stage: 'plate' })}>See the floor plan</button></div>}
-      <aside ref={panel} className={`room-panel ${state === 'error' ? 'gone' : ''}`}>
-        <button className="back" onClick={() => set({ stage: 'film' })}>Back to the tower</button>
+      <aside ref={panel} className={`room-panel ${open ? 'open' : ''} ${state === 'error' ? 'gone' : ''}`}>
+        <div className="room-bar"><button className="back" onClick={() => set({ stage: 'film' })}>Back to the tower</button><button className="more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Options'}</button></div>
         <h2>Floor {floor}, {info.name.toLowerCase()}</h2><p>{info.note}</p>
         <label className="slider evening"><span><b>{clock(time)}</b> Slide through the evening</span><input type="range" min={0} max={3} step={0.01} value={time} onChange={(e) => set({ time: +e.target.value })} aria-valuetext={clock(time)} /><small><span>Afternoon</span><span>Sunset {ev.sunset}</span><span>Night</span></small></label>
         <button className="btn" onClick={() => set({ stage: 'plate' })}>See the six homes on this floor</button>
