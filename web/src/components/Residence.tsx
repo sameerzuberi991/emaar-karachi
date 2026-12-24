@@ -9,7 +9,8 @@ const rooms: { id: RoomId; name: string; at: [number, number]; start: number; no
   { id: 'balcony', name: 'Balcony', at: [3.6, -1.35], start: 0.35, note: 'Step outside. This is the view from your floor.' },
 ];
 export function Residence({ m }: { m: Manifest }) {
-  const { floor, room, time, set } = useApp(); const ref = useRef<HTMLCanvasElement>(null), spots = useRef<HTMLDivElement>(null);
+  const { floor, room, time, set } = useApp(); const ref = useRef<HTMLCanvasElement>(null), spots = useRef<HTMLDivElement>(null), panel = useRef<HTMLElement>(null), tabs = useRef<HTMLElement>(null);
+  useEffect(() => { tabs.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [room]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading'); const live = useRef({ time, room }); live.current = { time, room };
   const look = useRef({ yaw: rooms.find((r) => r.id === room)!.start, pitch: -0.04, vy: 0, vp: 0, fov: 1.25, touched: false }); const info = rooms.find((r) => r.id === room)!;
 
@@ -39,10 +40,10 @@ export function Residence({ m }: { m: Manifest }) {
       const t = Math.min(2, Math.floor(w.time)), pick = (r: string, i: number) => tex.get(pano(r, i)) ?? [0, 1, 2, 3].map((j) => tex.get(pano(r, j))).find(Boolean), vw = (i: number) => tex.get(view(i)) ?? [0, 1, 2, 3].map((j) => tex.get(view(j))).find(Boolean);
       const ia = pick(cur, t), ib = pick(cur, t + 1), va = vw(t), vb = vw(t + 1); if (!ia || !ib || !va || !vb) return; const { w: W, h: H } = fitCanvas(c), n = next && tr > 0 ? next : cur;
       const asp = W / H, fov = asp < 1 ? L.fov * 1.12 : L.fov, zoom = fov * (1 - 0.18 * Math.sin(tr * Math.PI)); g.draw({ mt: w.time - t, tr: next ? tr : 0, yaw: L.yaw, pitch: L.pitch, fov: zoom, asp }, { ia, ib, va, vb, ja: pick(n, t) ?? ia, jb: pick(n, t + 1) ?? ib });
-      const el = spots.current, from = rooms.find((r) => r.id === cur)!; if (el) for (const s of Array.from(el.children) as HTMLElement[]) {
+      const el = spots.current, side = panel.current, floorY = side && side.offsetWidth > c.clientWidth * 0.6 ? side.offsetTop - 24 : c.clientHeight * 0.9, from = rooms.find((r) => r.id === cur)!; if (el) for (const s of Array.from(el.children) as HTMLElement[]) {
         const r = rooms.find((x) => x.id === s.dataset.room)!, dx = r.at[0] - from.at[0], dy = r.at[1] - from.at[1], a = Math.atan2(-dx, -dy) - L.yaw, dist = Math.hypot(dx, dy), py2 = -0.5 / Math.max(2, dist) - 0.06;
-        const f = 1 / Math.tan(fov / 2), z = Math.cos(a) * Math.cos(L.pitch) + Math.tan(py2) * Math.sin(L.pitch), X = Math.sin(a) / z, Y = (Math.tan(py2) * Math.cos(L.pitch) - Math.cos(a) * Math.sin(L.pitch)) / z, sx = 0.5 + (X * f) / asp / 2, sy = 0.5 - (Y * f) / 2, on = z > 0.1 && sx > 0.03 && sx < 0.97 && sy > 0.12 && sy < 0.9 && r.id !== cur && !next;
-        s.style.visibility = on ? 'visible' : 'hidden'; s.style.transform = `translate(${sx * c.clientWidth}px,${sy * c.clientHeight}px) translate(-50%,-50%)`; }
+        const f = 1 / Math.tan(fov / 2), z = Math.cos(a) * Math.cos(L.pitch) + Math.tan(py2) * Math.sin(L.pitch), X = Math.sin(a) / z, Y = (Math.tan(py2) * Math.cos(L.pitch) - Math.cos(a) * Math.sin(L.pitch)) / z, sx = 0.5 + (X * f) / asp / 2, sy = 0.5 - (Y * f) / 2, on = z > 0.1 && sx > 0.03 && sx < 0.97 && sy > 0.12 && sy * c.clientHeight < floorY && r.id !== cur && !next;
+        s.style.visibility = on ? 'visible' : 'hidden'; const half = s.offsetWidth / 2 + 8, x = Math.max(half, Math.min(c.clientWidth - half, sx * c.clientWidth)); s.style.transform = `translate(${x}px,${sy * c.clientHeight}px) translate(-50%,-50%)`; }
     };
     id = requestAnimationFrame(tick);
     return () => { dead = true; cancelAnimationFrame(id); removeEventListener('keydown', kd); c.removeEventListener('pointerdown', pd); c.removeEventListener('pointermove', pm); c.removeEventListener('pointerup', pu); c.removeEventListener('pointercancel', pu); c.removeEventListener('wheel', wh); tex.forEach((t) => g.gl.deleteTexture(t)); };
@@ -55,13 +56,13 @@ export function Residence({ m }: { m: Manifest }) {
       <div ref={spots} className="spots">{rooms.map((r) => <button key={r.id} data-room={r.id} onClick={() => go(r.id)}><i />{r.name}</button>)}</div>
       {state === 'loading' && <p className="notice" role="status">Opening the door</p>}
       {state === 'error' && <div className="notice" role="alert"><p>The room view could not load. Check your connection, or look at the floor plan instead.</p><button className="btn" onClick={() => set({ stage: 'plate' })}>See the floor plan</button></div>}
-      <aside className={`room-panel ${state === 'error' ? 'gone' : ''}`}>
+      <aside ref={panel} className={`room-panel ${state === 'error' ? 'gone' : ''}`}>
         <button className="back" onClick={() => set({ stage: 'film' })}>Back to the tower</button>
         <h2>Floor {floor}, {info.name.toLowerCase()}</h2><p>{info.note}</p>
         <label className="slider evening"><span><b>{clock(time)}</b> Slide through the evening</span><input type="range" min={0} max={3} step={0.01} value={time} onChange={(e) => set({ time: +e.target.value })} aria-valuetext={clock(time)} /><small><span>Afternoon</span><span>Sunset {ev.sunset}</span><span>Night</span></small></label>
         <button className="btn" onClick={() => set({ stage: 'plate' })}>See the six homes on this floor</button>
       </aside>
-      <nav className="rooms" aria-label="Rooms">{rooms.map((r) => <button key={r.id} aria-pressed={room === r.id} onClick={() => go(r.id)}>{r.name}</button>)}</nav>
+      <nav ref={tabs} className="rooms" aria-label="Rooms">{rooms.map((r) => <button key={r.id} aria-pressed={room === r.id} onClick={() => go(r.id)}>{r.name}</button>)}</nav>
     </div>
   );
 }

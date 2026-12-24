@@ -62,7 +62,7 @@ export function PlaceStory({ m }: { m: Manifest }) {
 
 export function LifeStory({ m }: { m: Manifest }) {
   const el = useRef<HTMLElement>(null), [p, step] = useStep(120), cv = useRef<HTMLCanvasElement>(null), last = useRef<unknown>(null); const img = useMemo(() => { const i = new Image(); i.src = m.stills.includes('pool') ? url('stills/pool.webp') : frameUrls('film', [m.film.at(-1) ?? 0])[0]; return i; }, [m]);
-  useScrub(el, (q, near) => { step(q); const c = cv.current; if (!near || !c || !img.complete || !img.naturalWidth) return; const { w, h } = fitCanvas(c), key = q.toFixed(3) + w; if (key === last.current) return; last.current = key; const z = 1.18 - 0.18 * q, b = cover(w, h, img.naturalWidth, img.naturalHeight, 0.45, 0.6), g = c.getContext('2d')!; g.drawImage(img, w / 2 + (b.x - w / 2) * z, h / 2 + (b.y - h / 2) * z, b.w * z, b.h * z); });
+  useScrub(el, (q, near) => { step(q); const c = cv.current; if (!near || !c || !img.complete || !img.naturalWidth) return; const { w, h } = fitCanvas(c), key = `${q.toFixed(3)} ${w} ${h}`; if (key === last.current) return; last.current = key; const z = 1.18 - 0.18 * q, b = cover(w, h, img.naturalWidth, img.naturalHeight, 0.45, 0.6), g = c.getContext('2d')!; g.drawImage(img, w / 2 + (b.x - w / 2) * z, h / 2 + (b.y - h / 2) * z, b.w * z, b.h * z); });
   const n = Math.min(amenities.length - 1, Math.floor(p * amenities.length));
   return <section ref={el} className="pin-s life-s" id="life"><div className="pin"><canvas ref={cv} role="img" aria-label="The pool deck beside the tower" /><div className="life-t"><h2>Downstairs, every day</h2><ul>{amenities.map((a, k) => <li key={a.title} className={k === n ? 'on' : ''}><h3>{a.title}</h3><p>{a.text}</p></li>)}</ul></div></div></section>;
 }

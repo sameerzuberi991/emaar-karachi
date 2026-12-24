@@ -1,7 +1,7 @@
 // node scripts/shots.mjs <outDir> <scene...>   Screenshots of key states, and any console errors.
 import { chromium } from 'playwright-core';
 const [, , out, ...want] = process.argv, base = process.env.URL ?? 'http://localhost:5199/';
-const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--use-angle=metal', '--enable-gpu'] });
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: process.env.CHROME ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=metal', '--enable-gpu'] });
 const scroll = (p, u) => p.evaluate((u) => { const f = document.getElementById('tower'); scrollTo(0, (f.offsetHeight - innerHeight) * 0.9 * u + (u === 1 ? 20 : 0)); }, u);
 const film = (u) => async (p) => { await scroll(p, u); await p.waitForTimeout(1800); };
 const plate = async (p) => { await film(1)(p); await p.getByRole('button', { name: 'See the floor plan' }).click(); await p.waitForTimeout(700); };
